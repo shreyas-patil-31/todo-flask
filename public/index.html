@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flask Python To-Do List</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="todo-container">
+    <h2>My Flask To-Do List</h2>
+    
+    <form id="todo-form">
+      <input type="text" id="todo-input" placeholder="What needs to be done?" required autocomplete="off">
+      <button type="submit">Add Task</button>
+    </form>
+
+    <ul id="todo-list">
+      </ul>
+  </div>
+
+  <script>
+    const API_URL = '/api/todos';
+    const form = document.getElementById('todo-form');
+    const input = document.getElementById('todo-input');
+    const todoList = document.getElementById('todo-list');
+
+    // 1. GET & See tasks (Load directly from database)
+    async function fetchTodos() {
+      try {
+        const response = await fetch(API_URL);
+        const todos = await response.json();
+        todoList.innerHTML = '';
+        if (todos.length === 0) {
+          todoList.innerHTML = '<p style="text-align:center; color:#888;">No tasks found!</p>';
+          return;
+        }
+        todos.forEach(renderTodo);
+      } catch (err) {
+        console.error("Error loading tasks:", err);
+      }
+    }
+
+    // Render a single todo item
+    function renderTodo(todo) {
+      const li = document.createElement('li');
+      li.className = `todo-item ${todo.completed ? 'completed' : ''}`;
+      li.dataset.id = todo.id;
+
+      li.innerHTML = `
+        <div class="todo-left">
+          <input type="checkbox" ${todo.completed ? 'checked' : ''} onchange="toggleComplete(${todo.id}, this.checked)">
+          <span class="todo-text">${todo.text}</span>
+        </div>
+        <button class="delete-btn" onclick="deleteTodo(${todo.id})">Delete</button>
+      `;
+      todoList.appendChild(li);
+    }
+
+    // 2. CREATE a task
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+
+      const response = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text })
+      });
+
+      if (response.ok) {
+        fetchTodos(); // Refresh list to show newly added task
+        input.value = '';
+      }
+    });
+
+    // 3. UPDATE task status (Check/Uncheck)
+    async function toggleComplete(id, completed) {
+      await fetch(`${API_URL}/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ completed })
+      });
+
+      const todoItem = document.querySelector(`li[data-id="${id}"]`);
+      if (todoItem) {
+        todoItem.classList.toggle('completed', completed);
+      }
+    }
+
+    // 4. DELETE a task
+    async function deleteTodo(id) {
+      const response = await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+      if (response.ok) {
+        const todoItem = document.querySelector(`li[data-id="${id}"]`);
+        todoItem.remove();
+        
+        // If list is empty after deleting
+        if (todoList.children.length === 0) {
+          todoList.innerHTML = '<p style="text-align:center; color:#888;">No tasks found!</p>';
+        }
+      }
+    }
+
+    // Initial load when page opens
+    fetchTodos();
+  </script>
+</body>
+</html>
